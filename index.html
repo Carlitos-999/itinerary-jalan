@@ -1,3 +1,5 @@
+index.html
+100%
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -55,50 +57,94 @@
 
       <!-- Itinerary Tab -->
       <div id="view-itinerary" class="space-y-4">
-        <div id="day-switcher" class="flex gap-2 overflow-x-auto pb-1"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div id="day-switcher" class="flex gap-2 overflow-x-auto pb-1 flex-1"></div>
+          <button
+            id="assistant-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 whitespace-nowrap shrink-0 flex items-center gap-1"
+            title="Lengkapi itinerary otomatis di sekitar basecamp tanpa menghapus yang sudah ada"
+          >
+            <span>✨ Assistant</span>
+          </button>
+        </div>
+
+        <div id="assistant-status" class="hidden text-xs px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800"></div>
 
         <div id="active-basecamp-card" class="p-3 rounded-lg bg-sky-50 border border-sky-200 text-sm"></div>
 
-        <ul id="itinerary-list" class="space-y-2.5 text-sm"></ul>
+        <div id="itinerary-list" class="space-y-1 text-sm"></div>
 
-        <!-- Quick Add Activity -->
-        <form id="activity-form" class="border-t border-slate-200 pt-3 space-y-2">
-          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tambah Aktivitas</div>
-          <input id="act-name" type="text" placeholder="Nama tempat / aktivitas" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
-          <div class="grid grid-cols-2 gap-2">
-            <input id="act-time" type="time" value="14:00" class="px-3 py-2 text-sm rounded-lg border border-slate-300" required />
-            <select id="act-mode" class="px-3 py-2 text-sm rounded-lg border border-slate-300">
-              <option value="Motor / Mobil">Motor / Mobil</option>
-              <option value="Jalan kaki">Jalan kaki</option>
-              <option value="Transportasi Umum">Transportasi Umum</option>
-            </select>
+        <!-- Quick Add Activity (Search-Only Flow) -->
+        <div class="border-t border-slate-200 pt-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tambah Aktivitas</div>
+            <span class="text-[11px] text-slate-400">Cari 1-klik atau klik di peta</span>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="act-lat" type="number" step="any" placeholder="Lat (klik peta)" class="px-3 py-2 text-xs rounded-lg border border-slate-300" required />
-            <input id="act-lng" type="number" step="any" placeholder="Lng (klik peta)" class="px-3 py-2 text-xs rounded-lg border border-slate-300" required />
+
+          <div class="flex gap-2">
+            <input
+              id="act-search-input"
+              type="text"
+              placeholder="Cari tempat wisata, kafe, pantai..."
+              class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+            <button
+              id="act-search-btn"
+              type="button"
+              class="px-3.5 py-2 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800"
+            >
+              Cari
+            </button>
           </div>
-          <button type="submit" class="w-full py-2 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800">
-            + Tambahkan ke Hari Ini
-          </button>
-        </form>
+
+          <div id="act-search-status" class="text-xs text-slate-500"></div>
+          <div id="act-search-results" class="space-y-1.5"></div>
+
+          <!-- Selected Activity Preview -->
+          <div id="act-selected-box" class="hidden p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
+            <div>
+              <div class="font-semibold text-sm text-slate-900" id="act-sel-name"></div>
+              <div class="text-xs text-slate-500 truncate" id="act-sel-addr"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Jam Kunjungan</label>
+                <input id="act-time" type="time" value="14:00" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Transportasi</label>
+                <select id="act-mode" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                  <option value="Motor / Mobil">Motor / Mobil</option>
+                  <option value="Jalan kaki">Jalan kaki</option>
+                  <option value="Transportasi Umum">Transportasi Umum</option>
+                </select>
+              </div>
+            </div>
+            <button
+              id="act-save-btn"
+              type="button"
+              class="w-full py-2 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700"
+            >
+              + Tambahkan ke Hari Ini
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Basecamp Tab -->
       <div id="view-basecamp" class="hidden space-y-4">
-        <!-- Existing Basecamps -->
         <div class="space-y-2">
           <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Daftar Basecamp / Hotel</div>
           <div id="basecamp-list" class="space-y-2"></div>
         </div>
 
-        <!-- Add Basecamp (Simple Flow) -->
         <div class="border-t border-slate-200 pt-3 space-y-3">
           <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tambah Basecamp Baru</div>
           <p class="text-xs text-slate-500">
             Hotel pertama otomatis dipakai untuk <b>semua hari</b>. Saat menambah hotel lain, cukup pilih hari yang ingin ditempati.
           </p>
 
-          <!-- Search + GPS -->
           <div class="flex gap-2">
             <input id="bc-search-input" type="text" placeholder="Cari hotel atau area (contoh: Seminyak)" class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" />
             <button id="bc-search-btn" type="button" class="px-3 py-2 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700">
@@ -111,14 +157,12 @@
           <div id="bc-search-status" class="text-xs text-slate-500"></div>
           <div id="bc-search-results" class="space-y-1.5"></div>
 
-          <!-- Selected Candidate -->
           <div id="bc-selected-box" class="hidden p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs space-y-1">
             <div class="font-semibold text-sky-900" id="bc-sel-name"></div>
             <div class="text-sky-700 truncate" id="bc-sel-addr"></div>
             <div class="text-slate-500" id="bc-sel-coords"></div>
           </div>
 
-          <!-- Day Chips -->
           <div class="space-y-1.5">
             <div class="text-xs font-medium text-slate-700">Diletakkan di hari keberapa?</div>
             <div id="bc-day-chips" class="flex flex-wrap gap-2"></div>
@@ -135,7 +179,7 @@
     <section id="map-panel" class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-2 relative">
       <div id="map" class="w-full h-[460px] lg:h-[calc(100vh-120px)] rounded-lg z-0"></div>
       <div class="absolute bottom-4 left-4 z-[400] bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-sm">
-        Tip: Klik di peta untuk mengisi koordinat otomatis
+        Tip: Klik di peta untuk memilih lokasi secara langsung
       </div>
     </section>
   </main>
@@ -157,10 +201,10 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "jalan_pelan_state_v2";
+    const STORAGE_KEY = "jalan_pelan_state_v3";
 
     const DEFAULT_STATE = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       activeDayNumber: 1,
       basecamps: [
         { id: "bc-1", name: "Basecamp Ubud", address: "Ubud, Gianyar, Bali", lat: -8.5069, lng: 115.2625 },
@@ -195,12 +239,26 @@
       ]
     };
 
+    // Fallback curated nearby spots if Overpass API is unavailable or rate-limited
+    const FALLBACK_POIS = [
+      { name: "Puri Saren Agung Ubud", lat: -8.5068, lng: 115.2625, tag: "Wisata" },
+      { name: "Saraswati Temple", lat: -8.5066, lng: 115.2607, tag: "Wisata" },
+      { name: "Monkey Forest Ubud", lat: -8.5194, lng: 115.2587, tag: "Wisata" },
+      { name: "Goa Gajah", lat: -8.5234, lng: 115.2873, tag: "Wisata" },
+      { name: "Seniman Coffee Studio", lat: -8.5076, lng: 115.2649, tag: "Kafe" },
+      { name: "Potato Head Beach Club", lat: -8.6793, lng: 115.1494, tag: "Kuliner" },
+      { name: "Pura Petitenget", lat: -8.6805, lng: 115.1511, tag: "Wisata" },
+      { name: "Pantai Double Six", lat: -8.6993, lng: 115.1622, tag: "Pantai" },
+      { name: "Sisterfields Cafe", lat: -8.6866, lng: 115.1558, tag: "Kafe" },
+      { name: "La Plancha Bali", lat: -8.6968, lng: 115.1605, tag: "Kuliner" }
+    ];
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.schemaVersion === 2) return parsed;
+        if (parsed && parsed.schemaVersion === 3) return parsed;
       } catch (_) {}
       return structuredClone(DEFAULT_STATE);
     }
@@ -214,6 +272,7 @@
     let state = loadState();
     let activeTab = "itinerary";
     let pendingBasecamp = null;
+    let pendingActivity = null;
     let selectedDaysForNewBc = new Set();
     let confirmCallback = null;
 
@@ -286,7 +345,7 @@
 
     mountTileLayer(providerIndex);
 
-    // --- Routing Helpers ---
+    // --- Routing & Transport Helpers ---
     function haversineKm(a, b) {
       const R = 6371;
       const toRad = (d) => (d * Math.PI) / 180;
@@ -301,6 +360,12 @@
     function estimateMinutes(km, mode) {
       const speed = mode === "Jalan kaki" ? 4.5 : mode === "Transportasi Umum" ? 20 : 30;
       return Math.max(1, Math.round((km / speed) * 60));
+    }
+
+    function recommendMode(km) {
+      if (km < 1) return "Jalan kaki";
+      if (km <= 8) return "Motor / Mobil";
+      return "Transportasi Umum";
     }
 
     function getBasecampById(id) {
@@ -336,6 +401,7 @@
         btn.textContent = `Hari ${day.dayNumber}`;
         btn.onclick = () => {
           state.activeDayNumber = day.dayNumber;
+          document.getElementById("assistant-status").classList.add("hidden");
           renderAll();
         };
         el.appendChild(btn);
@@ -361,37 +427,58 @@
       let prev = bc;
 
       if (!day.activities.length) {
-        listEl.innerHTML = `<li class="text-xs text-slate-400 italic py-2">Belum ada aktivitas di hari ini.</li>`;
+        listEl.innerHTML = `<div class="text-xs text-slate-400 italic py-2">Belum ada aktivitas di hari ini. Gunakan kolom Cari atau klik <b>✨ Assistant</b> untuk melengkapi otomatis.</div>`;
         return;
       }
 
       day.activities.forEach((act, idx) => {
-        const li = document.createElement("li");
-        li.className = "p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1";
-        let legInfo = "";
+        // Connector showing distance & transport selector between points
         if (prev) {
           const km = haversineKm(prev, act);
-          const mins = estimateMinutes(km, act.mode);
-          legInfo = `Dari ${prev.name}: ~${km.toFixed(2)} km · ±${mins} mnt (${act.mode})`;
+          const minsSelected = estimateMinutes(km, act.mode);
+          const suggested = recommendMode(km);
+          const connector = document.createElement("div");
+          connector.className = "pl-4 border-l-2 border-dashed border-sky-200 ml-3 py-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600";
+          connector.innerHTML = `
+            <span class="font-medium text-sky-700">↓ ${km.toFixed(2)} km</span>
+            <span>· ±${minsSelected} mnt</span>
+            <select data-mode-idx="${idx}" class="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[11px] text-slate-700">
+              <option value="Jalan kaki" ${act.mode === "Jalan kaki" ? "selected" : ""}>Jalan kaki (${estimateMinutes(km, "Jalan kaki")}m)</option>
+              <option value="Motor / Mobil" ${act.mode === "Motor / Mobil" ? "selected" : ""}>Motor / Mobil (${estimateMinutes(km, "Motor / Mobil")}m)</option>
+              <option value="Transportasi Umum" ${act.mode === "Transportasi Umum" ? "selected" : ""}>Transp. Umum (${estimateMinutes(km, "Transportasi Umum")}m)</option>
+            </select>
+            ${act.mode !== suggested ? `<span class="text-[10px] text-slate-400">(Saran: ${suggested})</span>` : ""}
+          `;
+          connector.querySelector("select").onchange = (e) => {
+            day.activities[idx].mode = e.target.value;
+            renderAll();
+          };
+          listEl.appendChild(connector);
         }
+
+        const card = document.createElement("div");
+        card.className = "p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1";
         const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${act.lat},${act.lng}`;
-        li.innerHTML = `
+        card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="font-medium">${idx + 1}. ${act.name}</div>
-              <div class="text-xs text-slate-500">${act.time} · ${legInfo}</div>
+              <div class="font-medium text-slate-900 flex items-center gap-1.5">
+                <span>${idx + 1}. ${act.name}</span>
+                ${act.autoSuggested ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">✨ Saran</span>` : ""}
+              </div>
+              <div class="text-xs text-slate-500">${act.time} · ${act.mode}</div>
             </div>
             <button type="button" data-del="${idx}" class="text-xs text-rose-600 hover:underline">Hapus</button>
           </div>
-          <div class="pt-1">
+          <div class="pt-0.5">
             <a href="${mapsUrl}" target="_blank" rel="noopener" class="text-[11px] font-medium text-sky-600 hover:underline">Buka di Google Maps →</a>
           </div>
         `;
-        li.querySelector("[data-del]").onclick = () => {
+        card.querySelector("[data-del]").onclick = () => {
           day.activities.splice(idx, 1);
           renderAll();
         };
-        listEl.appendChild(li);
+        listEl.appendChild(card);
         prev = act;
       });
     }
@@ -469,7 +556,7 @@
         routeCoords.push([act.lat, act.lng]);
         L.circleMarker([act.lat, act.lng], { radius: 7, color: "#0f172a", fillColor: "#334155", fillOpacity: 0.9 })
           .addTo(markerLayer)
-          .bindPopup(`<b>${idx + 1}. ${act.name}</b><br/>${act.time}`);
+          .bindPopup(`<b>${idx + 1}. ${act.name}</b><br/>${act.time} · ${act.mode}`);
       });
 
       if (routeCoords.length > 1) {
@@ -480,7 +567,173 @@
       }
     }
 
-    // --- Nominatim On-Click Search ---
+    // --- Shared Nominatim Search ---
+    async function geocodeNominatim(query) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { headers: { "Accept-Language": "id" } });
+      if (!res.ok) throw new Error("Network error");
+      return res.json();
+    }
+
+    // --- Activity Search-Only Flow ---
+    function setSelectedActivity(obj) {
+      pendingActivity = obj;
+      const day = getActiveDay();
+      const prev = day.activities[day.activities.length - 1] || getBasecampById(day.basecampId);
+      const suggestedMode = prev ? recommendMode(haversineKm(prev, obj)) : "Motor / Mobil";
+      document.getElementById("act-mode").value = suggestedMode;
+      document.getElementById("act-selected-box").classList.remove("hidden");
+      document.getElementById("act-sel-name").textContent = obj.name;
+      document.getElementById("act-sel-addr").textContent = obj.address || "Dipilih dari peta";
+      map.setView([obj.lat, obj.lng], 15);
+    }
+
+    async function searchActivity() {
+      const input = document.getElementById("act-search-input");
+      const status = document.getElementById("act-search-status");
+      const resultsEl = document.getElementById("act-search-results");
+      const q = input.value.trim();
+      if (!q) return;
+
+      status.textContent = "Mencari tempat...";
+      resultsEl.innerHTML = "";
+      try {
+        const items = await geocodeNominatim(q);
+        if (!items.length) {
+          status.textContent = "Tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.";
+          return;
+        }
+        status.textContent = `Pilih salah satu (${items.length} hasil):`;
+        items.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-full text-left p-2.5 rounded-lg border border-slate-200 hover:bg-sky-50 text-xs";
+          const shortName = item.display_name.split(",")[0];
+          btn.innerHTML = `<div class="font-medium text-slate-800">${shortName}</div><div class="text-slate-500 truncate">${item.display_name}</div>`;
+          btn.onclick = () => {
+            setSelectedActivity({
+              name: shortName,
+              address: item.display_name,
+              lat: parseFloat(item.lat),
+              lng: parseFloat(item.lon)
+            });
+            resultsEl.innerHTML = "";
+            status.textContent = "Tempat dipilih. Atur jam & klik Tambahkan.";
+          };
+          resultsEl.appendChild(btn);
+        });
+      } catch (_) {
+        status.textContent = "Pencarian gagal (cek koneksi/limit). Klik titik di peta sebagai fallback.";
+      }
+    }
+
+    document.getElementById("act-search-btn").onclick = searchActivity;
+    document.getElementById("act-search-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchActivity();
+      }
+    });
+
+    document.getElementById("act-save-btn").onclick = () => {
+      if (!pendingActivity) return;
+      const day = getActiveDay();
+      day.activities.push({
+        name: pendingActivity.name,
+        time: document.getElementById("act-time").value || "14:00",
+        mode: document.getElementById("act-mode").value,
+        lat: pendingActivity.lat,
+        lng: pendingActivity.lng
+      });
+      pendingActivity = null;
+      document.getElementById("act-selected-box").classList.add("hidden");
+      document.getElementById("act-search-input").value = "";
+      document.getElementById("act-search-status").textContent = "Aktivitas ditambahkan.";
+      renderAll();
+    };
+
+    // --- Assistant Auto-Fill (Non-Destructive) ---
+    async function runAssistant() {
+      const statusEl = document.getElementById("assistant-status");
+      statusEl.classList.remove("hidden");
+
+      const day = getActiveDay();
+      const bc = getBasecampById(day.basecampId);
+      if (!bc) {
+        statusEl.textContent = "Tentukan basecamp untuk hari ini terlebih dahulu di tab Basecamp.";
+        return;
+      }
+
+      statusEl.textContent = `Mencari titik menarik di sekitar ${bc.name}...`;
+      const targetSlots = ["09:00", "12:30", "15:30", "18:30"];
+      const existingTimes = new Set(day.activities.map((a) => a.time));
+      const openSlots = targetSlots.filter((t) => !existingTimes.has(t));
+
+      if (!openSlots.length && day.activities.length >= 4) {
+        statusEl.textContent = "Jadwal hari ini sudah cukup padat (semua slot utama terisi).";
+        return;
+      }
+
+      let candidates = [];
+      try {
+        const overpassQuery = `[out:json][timeout:10];(node["tourism"~"attraction|viewpoint|museum"](around:4500,${bc.lat},${bc.lng});node["amenity"~"cafe|restaurant"](around:2500,${bc.lat},${bc.lng}););out body 15;`;
+        const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`);
+        if (!res.ok) throw new Error("Overpass unavailable");
+        const data = await res.json();
+        candidates = (data.elements || [])
+          .filter((el) => el.tags && el.tags.name && el.lat && el.lon)
+          .map((el) => ({ name: el.tags.name, lat: el.lat, lng: el.lon }));
+      } catch (_) {
+        candidates = FALLBACK_POIS.filter((p) => haversineKm(bc, p) <= 8);
+      }
+
+      // Deduplicate against existing activities & basecamp (< 0.15 km or same name)
+      const isDuplicate = (cand) => {
+        const lower = cand.name.toLowerCase();
+        if (bc.name.toLowerCase() === lower || haversineKm(bc, cand) < 0.12) return true;
+        return day.activities.some(
+          (a) => a.name.toLowerCase() === lower || haversineKm(a, cand) < 0.15
+        );
+      };
+
+      const unique = [];
+      candidates.forEach((c) => {
+        if (!isDuplicate(c) && !unique.some((u) => u.name.toLowerCase() === c.name.toLowerCase())) {
+          unique.push(c);
+        }
+      });
+
+      unique.sort((a, b) => haversineKm(bc, a) - haversineKm(bc, b));
+      const slotsToFill = openSlots.length ? openSlots.slice(0, 3) : ["20:00"];
+      const picked = unique.slice(0, slotsToFill.length);
+
+      if (!picked.length) {
+        statusEl.textContent = "Tidak menemukan rekomendasi baru yang belum ada di hari ini.";
+        return;
+      }
+
+      picked.forEach((poi, idx) => {
+        const refPoint = day.activities[day.activities.length - 1] || bc;
+        const km = haversineKm(refPoint, poi);
+        day.activities.push({
+          name: poi.name,
+          time: slotsToFill[idx],
+          mode: recommendMode(km),
+          lat: poi.lat,
+          lng: poi.lng,
+          autoSuggested: true
+        });
+      });
+
+      // Keep timeline ordered by time without removing any existing item
+      day.activities.sort((a, b) => a.time.localeCompare(b.time));
+      statusEl.textContent = `✨ Assistant menambahkan ${picked.length} titik sekitar ${bc.name} tanpa menghapus jadwal yang sudah ada.`;
+      renderAll();
+    }
+
+    document.getElementById("assistant-btn").onclick = runAssistant;
+
+    // --- Basecamp Search & GPS ---
     function setSelectedBasecamp(obj) {
       pendingBasecamp = obj;
       document.getElementById("bc-selected-box").classList.remove("hidden");
@@ -500,10 +753,7 @@
       status.textContent = "Mencari lokasi...";
       resultsEl.innerHTML = "";
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`;
-        const res = await fetch(url, { headers: { "Accept-Language": "id" } });
-        if (!res.ok) throw new Error("Network error");
-        const items = await res.json();
+        const items = await geocodeNominatim(q);
         if (!items.length) {
           status.textContent = "Tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.";
           return;
@@ -626,22 +876,6 @@
       confirmCallback = null;
     };
 
-    // --- Activity Form ---
-    document.getElementById("activity-form").onsubmit = (e) => {
-      e.preventDefault();
-      const day = getActiveDay();
-      day.activities.push({
-        name: document.getElementById("act-name").value.trim(),
-        time: document.getElementById("act-time").value,
-        mode: document.getElementById("act-mode").value,
-        lat: parseFloat(document.getElementById("act-lat").value),
-        lng: parseFloat(document.getElementById("act-lng").value)
-      });
-      e.target.reset();
-      document.getElementById("act-time").value = "14:00";
-      renderAll();
-    };
-
     // --- Map Click Fallback ---
     map.on("click", (e) => {
       const { lat, lng } = e.latlng;
@@ -653,8 +887,12 @@
           lng
         });
       } else {
-        document.getElementById("act-lat").value = lat.toFixed(6);
-        document.getElementById("act-lng").value = lng.toFixed(6);
+        setSelectedActivity({
+          name: document.getElementById("act-search-input").value.trim() || "Pin Peta Aktivitas",
+          address: "Dipilih langsung dari peta",
+          lat,
+          lng
+        });
       }
     });
 
@@ -705,3 +943,4 @@
   </script>
 </body>
 </html>
+Displaying index.html.
