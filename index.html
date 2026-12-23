@@ -201,10 +201,10 @@ index.html
   </div>
 
   <script>
-    const STORAGE_KEY = "jalan_pelan_state_v3";
+    const STORAGE_KEY = "jalan_pelan_state_v4";
 
     const DEFAULT_STATE = {
-      schemaVersion: 3,
+      schemaVersion: 4,
       activeDayNumber: 1,
       basecamps: [
         { id: "bc-1", name: "Basecamp Ubud", address: "Ubud, Gianyar, Bali", lat: -8.5069, lng: 115.2625 },
@@ -253,12 +253,25 @@ index.html
       { name: "La Plancha Bali", lat: -8.6968, lng: 115.1605, tag: "Kuliner" }
     ];
 
+
+    // Fallback detour stops along common corridors (e.g., Ubud <-> Seminyak)
+    const FALLBACK_DETOURS = [
+      { name: "Warung Babi Guling Ibu Oka", lat: -8.5066, lng: 115.2624, category: "Kuliner" },
+      { name: "Kafe Batan Waru", lat: -8.5138, lng: 115.2615, category: "Kafe" },
+      { name: "Batuan Temple", lat: -8.5978, lng: 115.2764, category: "Wisata" },
+      { name: "Sukawati Art Market", lat: -8.5976, lng: 115.2806, category: "Belanja" },
+      { name: "Sanur Beach Walk", lat: -8.6989, lng: 115.2634, category: "Pantai" },
+      { name: "Kopi Bali House", lat: -8.6745, lng: 115.2112, category: "Kafe" },
+      { name: "Warung Mak Beng", lat: -8.6939, lng: 115.2654, category: "Kuliner" },
+      { name: "Circle K / Minimarket Koridor", lat: -8.6020, lng: 115.2180, category: "Singgah Cepat" }
+    ];
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.schemaVersion === 3) return parsed;
+        if (parsed && parsed.schemaVersion === 4) return parsed;
       } catch (_) {}
       return structuredClone(DEFAULT_STATE);
     }
@@ -448,10 +461,20 @@ index.html
               <option value="Transportasi Umum" ${act.mode === "Transportasi Umum" ? "selected" : ""}>Transp. Umum (${estimateMinutes(km, "Transportasi Umum")}m)</option>
             </select>
             ${act.mode !== suggested ? `<span class="text-[10px] text-slate-400">(Saran: ${suggested})</span>` : ""}
+            <button type="button" data-detour-idx="${idx}" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[10px] font-medium">
+              Cek Singgah
+            </button>
+            <div data-detour-panel="${idx}" class="hidden w-full mt-1.5 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 text-[11px]"></div>
           `;
           connector.querySelector("select").onchange = (e) => {
             day.activities[idx].mode = e.target.value;
             renderAll();
+          };
+          const prevSnapshot = { name: prev.name, lat: prev.lat, lng: prev.lng };
+          const actSnapshot = { name: act.name, lat: act.lat, lng: act.lng, time: act.time, mode: act.mode };
+          connector.querySelector("[data-detour-idx]").onclick = () => {
+            const panel = connector.querySelector(`[data-detour-panel="${idx}"]`);
+            checkDetourBetween(prevSnapshot, actSnapshot, idx, panel);
           };
           listEl.appendChild(connector);
         }
@@ -464,7 +487,7 @@ index.html
             <div>
               <div class="font-medium text-slate-900 flex items-center gap-1.5">
                 <span>${idx + 1}. ${act.name}</span>
-                ${act.autoSuggested ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">✨ Saran</span>` : ""}
+                ${act.autoSuggested ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">✨ Saran</span>` : ""}${act.detourStop ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Singgah</span>` : ""}
               </div>
               <div class="text-xs text-slate-500">${act.time} · ${act.mode}</div>
             </div>
@@ -732,6 +755,104 @@ index.html
     }
 
     document.getElementById("assistant-btn").onclick = runAssistant;
+
+    // --- En-Route Detour Check (On-Demand) ---
+    function computeMidpointTime(prevTime, nextTime) {
+      const toMins = (t) => {
+        const [h, m] = (t || "12:00").split(":").map(Number);
+        return (h || 12) * 60 + (m || 0);
+      };
+      const p = toMins(prevTime);
+      const n = toMins(nextTime);
+      const mid = n > p ? Math.round((p + n) / 2) : Math.min(23 * 60 + 30, p + 60);
+      const hh = String(Math.floor(mid / 60)).padStart(2, "0");
+      const mm = String(mid % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    async function checkDetourBetween(pointA, pointB, insertIdx, panelEl) {
+      panelEl.classList.remove("hidden");
+      const baseLegKm = haversineKm(pointA, pointB);
+      if (baseLegKm < 1.2) {
+        panelEl.innerHTML = `<div class="text-slate-500">Jarak ${pointA.name} → ${pointB.name} hanya ${baseLegKm.toFixed(2)} km (sudah dekat, tidak perlu singgah).</div>`;
+        return;
+      }
+
+      panelEl.innerHTML = `<div class="text-slate-500">Mencari tempat singgah di koridor ${pointA.name} → ${pointB.name}...</div>`;
+      const midLat = (pointA.lat + pointB.lat) / 2;
+      const midLng = (pointA.lng + pointB.lng) / 2;
+      const radiusMeters = Math.min(5000, Math.max(1800, Math.round(baseLegKm * 450)));
+
+      let candidates = [];
+      try {
+        const q = `[out:json][timeout:8];(node["amenity"~"cafe|restaurant|fuel"](around:${radiusMeters},${midLat},${midLng});node["tourism"~"viewpoint|attraction"](around:${radiusMeters},${midLat},${midLng}););out body 12;`;
+        const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`);
+        if (!res.ok) throw new Error("Overpass error");
+        const data = await res.json();
+        candidates = (data.elements || [])
+          .filter((el) => el.tags && el.tags.name && el.lat && el.lon)
+          .map((el) => ({
+            name: el.tags.name,
+            lat: el.lat,
+            lng: el.lon,
+            category: el.tags.amenity || el.tags.tourism || "Singgah"
+          }));
+      } catch (_) {
+        candidates = FALLBACK_DETOURS.map((d) => ({ ...d }));
+      }
+
+      const day = getActiveDay();
+      const scored = candidates
+        .filter((c) => {
+          const lower = c.name.toLowerCase();
+          if (lower === pointA.name.toLowerCase() || lower === pointB.name.toLowerCase()) return false;
+          return !day.activities.some((a) => a.name.toLowerCase() === lower);
+        })
+        .map((c) => {
+          const viaKm = haversineKm(pointA, c) + haversineKm(c, pointB);
+          const detourKm = Math.max(0, viaKm - baseLegKm);
+          return { ...c, detourKm, detourMins: estimateMinutes(detourKm, "Motor / Mobil") };
+        })
+        .sort((a, b) => a.detourKm - b.detourKm)
+        .slice(0, 4);
+
+      if (!scored.length) {
+        panelEl.innerHTML = `<div class="text-slate-500">Tidak ada titik singgah relevan ditemukan di segmen ini.</div>`;
+        return;
+      }
+
+      const prevTime = insertIdx === 0 ? "08:00" : (day.activities[insertIdx - 1]?.time || "09:00");
+      const nextTime = day.activities[insertIdx]?.time || "17:00";
+      const suggestedTime = computeMidpointTime(prevTime, nextTime);
+
+      panelEl.innerHTML = `<div class="font-medium text-slate-700">Rekomendasi singgah di tengah rute:</div>`;
+      scored.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-1.5 rounded bg-slate-50 border border-slate-100";
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-medium text-slate-800 truncate">${item.name}</div>
+            <div class="text-[10px] text-emerald-700">${item.category} · +${item.detourKm.toFixed(2)} km (±${item.detourMins} mnt)</div>
+          </div>
+          <button type="button" class="px-2 py-1 rounded bg-sky-600 text-white hover:bg-sky-700 text-[10px] font-medium shrink-0">
+            + Sisipkan
+          </button>
+        `;
+        row.querySelector("button").onclick = () => {
+          const legKm = haversineKm(pointA, item);
+          day.activities.splice(insertIdx, 0, {
+            name: item.name,
+            time: suggestedTime,
+            mode: recommendMode(legKm),
+            lat: item.lat,
+            lng: item.lng,
+            detourStop: true
+          });
+          renderAll();
+        };
+        panelEl.appendChild(row);
+      });
+    }
 
     // --- Basecamp Search & GPS ---
     function setSelectedBasecamp(obj) {
