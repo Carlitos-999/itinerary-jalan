@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jalan Pelan — Travel Itinerary</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+    <div class="flex items-center gap-2">
+      <span class="inline-block w-3 h-3 rounded-full bg-sky-500"></span>
+      <h1 class="font-semibold text-lg tracking-tight">Jalan Pelan</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="tile-status" class="text-xs px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+        Layer: CartoDB Voyager
+      </span>
+    </div>
+  </header>
+
+  <!-- Mobile View Switch -->
+  <div class="lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex gap-2">
+    <button id="mob-btn-panel" type="button" class="flex-1 py-1.5 text-sm font-medium rounded-lg bg-sky-600 text-white">
+      Itinerary & Basecamp
+    </button>
+    <button id="mob-btn-map" type="button" class="flex-1 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-700">
+      Peta
+    </button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
+    <!-- Left Panel -->
+    <section id="left-panel" class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 flex flex-col gap-4">
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-200">
+        <button id="tab-itinerary" type="button" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-sky-600 text-sky-700">
+          Itinerary
+        </button>
+        <button id="tab-basecamp" type="button" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+          Basecamp
+        </button>
+      </div>
+
+      <!-- Itinerary Tab -->
+      <div id="view-itinerary" class="space-y-4">
+        <div id="day-switcher" class="flex gap-2 overflow-x-auto pb-1"></div>
+
+        <div id="active-basecamp-card" class="p-3 rounded-lg bg-sky-50 border border-sky-200 text-sm"></div>
+
+        <ul id="itinerary-list" class="space-y-2.5 text-sm"></ul>
+
+        <!-- Quick Add Activity -->
+        <form id="activity-form" class="border-t border-slate-200 pt-3 space-y-2">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tambah Aktivitas</div>
+          <input id="act-name" type="text" placeholder="Nama tempat / aktivitas" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="act-time" type="time" value="14:00" class="px-3 py-2 text-sm rounded-lg border border-slate-300" required />
+            <select id="act-mode" class="px-3 py-2 text-sm rounded-lg border border-slate-300">
+              <option value="Motor / Mobil">Motor / Mobil</option>
+              <option value="Jalan kaki">Jalan kaki</option>
+              <option value="Transportasi Umum">Transportasi Umum</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="act-lat" type="number" step="any" placeholder="Lat (klik peta)" class="px-3 py-2 text-xs rounded-lg border border-slate-300" required />
+            <input id="act-lng" type="number" step="any" placeholder="Lng (klik peta)" class="px-3 py-2 text-xs rounded-lg border border-slate-300" required />
+          </div>
+          <button type="submit" class="w-full py-2 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+            + Tambahkan ke Hari Ini
+          </button>
+        </form>
+      </div>
+
+      <!-- Basecamp Tab -->
+      <div id="view-basecamp" class="hidden space-y-4">
+        <!-- Existing Basecamps -->
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Daftar Basecamp / Hotel</div>
+          <div id="basecamp-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Add Basecamp (Simple Flow) -->
+        <div class="border-t border-slate-200 pt-3 space-y-3">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tambah Basecamp Baru</div>
+          <p class="text-xs text-slate-500">
+            Hotel pertama otomatis dipakai untuk <b>semua hari</b>. Saat menambah hotel lain, cukup pilih hari yang ingin ditempati.
+          </p>
+
+          <!-- Search + GPS -->
+          <div class="flex gap-2">
+            <input id="bc-search-input" type="text" placeholder="Cari hotel atau area (contoh: Seminyak)" class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button id="bc-search-btn" type="button" class="px-3 py-2 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700">
+              Cari
+            </button>
+            <button id="bc-gps-btn" type="button" title="Gunakan GPS saat ini" class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50">
+              GPS
+            </button>
+          </div>
+          <div id="bc-search-status" class="text-xs text-slate-500"></div>
+          <div id="bc-search-results" class="space-y-1.5"></div>
+
+          <!-- Selected Candidate -->
+          <div id="bc-selected-box" class="hidden p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs space-y-1">
+            <div class="font-semibold text-sky-900" id="bc-sel-name"></div>
+            <div class="text-sky-700 truncate" id="bc-sel-addr"></div>
+            <div class="text-slate-500" id="bc-sel-coords"></div>
+          </div>
+
+          <!-- Day Chips -->
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-slate-700">Diletakkan di hari keberapa?</div>
+            <div id="bc-day-chips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <button id="bc-save-btn" type="button" class="w-full py-2 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700">
+            Simpan Basecamp
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map Panel -->
+    <section id="map-panel" class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-2 relative">
+      <div id="map" class="w-full h-[460px] lg:h-[calc(100vh-120px)] rounded-lg z-0"></div>
+      <div class="absolute bottom-4 left-4 z-[400] bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-sm">
+        Tip: Klik di peta untuk mengisi koordinat otomatis
+      </div>
+    </section>
+  </main>
+
+  <!-- Conflict Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-3">
+      <h3 class="font-semibold text-base text-slate-900">Ganti Basecamp di Hari yang Sama?</h3>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" type="button" class="px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">
+          Batal
+        </button>
+        <button id="confirm-ok" type="button" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-sky-600 text-white hover:bg-sky-700">
+          Ganti Basecamp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "jalan_pelan_state_v2";
+
+    const DEFAULT_STATE = {
+      schemaVersion: 2,
+      activeDayNumber: 1,
+      basecamps: [
+        { id: "bc-1", name: "Basecamp Ubud", address: "Ubud, Gianyar, Bali", lat: -8.5069, lng: 115.2625 },
+        { id: "bc-2", name: "Basecamp Seminyak", address: "Seminyak, Badung, Bali", lat: -8.6913, lng: 115.1682 }
+      ],
+      days: [
+        {
+          dayNumber: 1,
+          date: "2026-12-24",
+          basecampId: "bc-1",
+          activities: [
+            { name: "Pasar Seni Ubud", time: "09:00", mode: "Jalan kaki", lat: -8.5065, lng: 115.2638 },
+            { name: "Campuhan Ridge Walk", time: "16:30", mode: "Motor / Mobil", lat: -8.5032, lng: 115.2554 }
+          ]
+        },
+        {
+          dayNumber: 2,
+          date: "2026-12-25",
+          basecampId: "bc-1",
+          activities: [
+            { name: "Tegalalang Rice Terrace", time: "08:30", mode: "Motor / Mobil", lat: -8.4312, lng: 115.2793 }
+          ]
+        },
+        {
+          dayNumber: 3,
+          date: "2026-12-26",
+          basecampId: "bc-2",
+          activities: [
+            { name: "Pantai Seminyak", time: "17:00", mode: "Jalan kaki", lat: -8.6919, lng: 115.1574 }
+          ]
+        }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.schemaVersion === 2) return parsed;
+      } catch (_) {}
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    let state = loadState();
+    let activeTab = "itinerary";
+    let pendingBasecamp = null;
+    let selectedDaysForNewBc = new Set();
+    let confirmCallback = null;
+
+    // --- Map Setup & Tile Fallback ---
+    const map = L.map("map").setView([-8.5069, 115.2625], 13);
+    const markerLayer = L.layerGroup().addTo(map);
+
+    const tileProviders = [
+      {
+        name: "CartoDB Voyager",
+        url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        options: { attribution: "&copy; OpenStreetMap &copy; CARTO", subdomains: "abcd", maxZoom: 19 }
+      },
+      {
+        name: "Esri World Street",
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        options: { attribution: "Tiles &copy; Esri", maxZoom: 19 }
+      }
+    ];
+
+    let providerIndex = 0;
+    let activeTileLayer = null;
+    let tileErrorCount = 0;
+    let isSwitchingTile = false;
+    const statusEl = document.getElementById("tile-status");
+
+    function setTileStatus(text, tone = "sky") {
+      const styles = {
+        sky: "bg-sky-50 text-sky-700 border-sky-200",
+        amber: "bg-amber-50 text-amber-800 border-amber-200",
+        slate: "bg-slate-100 text-slate-700 border-slate-300"
+      };
+      statusEl.className = `text-xs px-2.5 py-1 rounded-full border ${styles[tone]}`;
+      statusEl.textContent = text;
+    }
+
+    function mountTileLayer(index) {
+      if (activeTileLayer) map.removeLayer(activeTileLayer);
+      tileErrorCount = 0;
+      isSwitchingTile = false;
+
+      const provider = tileProviders[index];
+      setTileStatus(`Layer: ${provider.name}`, index === 0 ? "sky" : "amber");
+
+      activeTileLayer = L.tileLayer(provider.url, provider.options);
+      activeTileLayer.on("tileerror", () => {
+        tileErrorCount += 1;
+        if (isSwitchingTile || tileErrorCount < 3) return;
+        isSwitchingTile = true;
+
+        if (providerIndex + 1 < tileProviders.length) {
+          providerIndex += 1;
+          mountTileLayer(providerIndex);
+        } else {
+          map.removeLayer(activeTileLayer);
+          setTileStatus("Mode Offline / Grid Darurat", "slate");
+          const GridFallback = L.GridLayer.extend({
+            createTile(coords) {
+              const tile = document.createElement("div");
+              tile.className = "border border-slate-300 bg-slate-100 text-[10px] text-slate-500 p-1";
+              tile.textContent = `z:${coords.z} x:${coords.x} y:${coords.y}`;
+              return tile;
+            }
+          });
+          new GridFallback().addTo(map);
+        }
+      });
+      activeTileLayer.addTo(map);
+    }
+
+    mountTileLayer(providerIndex);
+
+    // --- Routing Helpers ---
+    function haversineKm(a, b) {
+      const R = 6371;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function estimateMinutes(km, mode) {
+      const speed = mode === "Jalan kaki" ? 4.5 : mode === "Transportasi Umum" ? 20 : 30;
+      return Math.max(1, Math.round((km / speed) * 60));
+    }
+
+    function getBasecampById(id) {
+      return state.basecamps.find((b) => b.id === id) || null;
+    }
+
+    function getActiveDay() {
+      return state.days.find((d) => d.dayNumber === state.activeDayNumber) || state.days[0];
+    }
+
+    // --- Render Functions ---
+    function renderAll() {
+      saveState();
+      renderDaySwitcher();
+      renderItinerary();
+      renderBasecamps();
+      renderDayChips();
+      renderMapMarkers();
+    }
+
+    function renderDaySwitcher() {
+      const el = document.getElementById("day-switcher");
+      el.innerHTML = "";
+      state.days.forEach((day) => {
+        const active = day.dayNumber === state.activeDayNumber;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border ${
+          active
+            ? "bg-sky-600 text-white border-sky-600"
+            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+        }`;
+        btn.textContent = `Hari ${day.dayNumber}`;
+        btn.onclick = () => {
+          state.activeDayNumber = day.dayNumber;
+          renderAll();
+        };
+        el.appendChild(btn);
+      });
+    }
+
+    function renderItinerary() {
+      const day = getActiveDay();
+      const bc = getBasecampById(day.basecampId);
+      const bcCard = document.getElementById("active-basecamp-card");
+      if (bc) {
+        bcCard.innerHTML = `
+          <div class="text-xs text-sky-700 font-medium">Basecamp Aktif (Hari ${day.dayNumber} · ${day.date})</div>
+          <div class="font-semibold text-sky-950">${bc.name}</div>
+          <div class="text-xs text-slate-600 truncate">${bc.address || `${bc.lat.toFixed(4)}, ${bc.lng.toFixed(4)}`}</div>
+        `;
+      } else {
+        bcCard.innerHTML = `<div class="text-amber-700 text-xs">Belum ada basecamp untuk Hari ${day.dayNumber}. Tambahkan di tab Basecamp.</div>`;
+      }
+
+      const listEl = document.getElementById("itinerary-list");
+      listEl.innerHTML = "";
+      let prev = bc;
+
+      if (!day.activities.length) {
+        listEl.innerHTML = `<li class="text-xs text-slate-400 italic py-2">Belum ada aktivitas di hari ini.</li>`;
+        return;
+      }
+
+      day.activities.forEach((act, idx) => {
+        const li = document.createElement("li");
+        li.className = "p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1";
+        let legInfo = "";
+        if (prev) {
+          const km = haversineKm(prev, act);
+          const mins = estimateMinutes(km, act.mode);
+          legInfo = `Dari ${prev.name}: ~${km.toFixed(2)} km · ±${mins} mnt (${act.mode})`;
+        }
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${act.lat},${act.lng}`;
+        li.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-medium">${idx + 1}. ${act.name}</div>
+              <div class="text-xs text-slate-500">${act.time} · ${legInfo}</div>
+            </div>
+            <button type="button" data-del="${idx}" class="text-xs text-rose-600 hover:underline">Hapus</button>
+          </div>
+          <div class="pt-1">
+            <a href="${mapsUrl}" target="_blank" rel="noopener" class="text-[11px] font-medium text-sky-600 hover:underline">Buka di Google Maps →</a>
+          </div>
+        `;
+        li.querySelector("[data-del]").onclick = () => {
+          day.activities.splice(idx, 1);
+          renderAll();
+        };
+        listEl.appendChild(li);
+        prev = act;
+      });
+    }
+
+    function renderBasecamps() {
+      const el = document.getElementById("basecamp-list");
+      el.innerHTML = "";
+      if (!state.basecamps.length) {
+        el.innerHTML = `<div class="text-xs text-slate-400 italic">Belum ada basecamp tersimpan.</div>`;
+        return;
+      }
+      state.basecamps.forEach((bc) => {
+        const daysUsed = state.days.filter((d) => d.basecampId === bc.id).map((d) => `H${d.dayNumber}`);
+        const card = document.createElement("div");
+        card.className = "p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-start justify-between gap-2";
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-medium text-sm text-slate-800">${bc.name}</div>
+            <div class="text-xs text-slate-500 truncate">${bc.address || `${bc.lat.toFixed(4)}, ${bc.lng.toFixed(4)}`}</div>
+            <div class="mt-1 flex flex-wrap gap-1">
+              ${daysUsed.length ? daysUsed.map((d) => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-medium">${d}</span>`).join("") : `<span class="text-[10px] text-slate-400">Belum dipakai di hari mana pun</span>`}
+            </div>
+          </div>
+          <button type="button" data-del-bc="${bc.id}" class="text-xs text-rose-600 hover:underline shrink-0">Hapus</button>
+        `;
+        card.querySelector("[data-del-bc]").onclick = () => {
+          state.basecamps = state.basecamps.filter((b) => b.id !== bc.id);
+          const fallbackId = state.basecamps[0]?.id || null;
+          state.days.forEach((d) => {
+            if (d.basecampId === bc.id) d.basecampId = fallbackId;
+          });
+          renderAll();
+        };
+        el.appendChild(card);
+      });
+    }
+
+    function renderDayChips() {
+      const el = document.getElementById("bc-day-chips");
+      el.innerHTML = "";
+      state.days.forEach((d) => {
+        const selected = selectedDaysForNewBc.has(d.dayNumber);
+        const currentBc = getBasecampById(d.basecampId);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `px-2.5 py-1.5 rounded-lg text-xs border transition ${
+          selected
+            ? "bg-sky-600 text-white border-sky-600"
+            : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+        }`;
+        btn.textContent = currentBc ? `Hari ${d.dayNumber} (${currentBc.name})` : `Hari ${d.dayNumber} (Kosong)`;
+        btn.onclick = () => {
+          if (selectedDaysForNewBc.has(d.dayNumber)) selectedDaysForNewBc.delete(d.dayNumber);
+          else selectedDaysForNewBc.add(d.dayNumber);
+          renderDayChips();
+        };
+        el.appendChild(btn);
+      });
+    }
+
+    function renderMapMarkers() {
+      markerLayer.clearLayers();
+      const day = getActiveDay();
+      const bc = getBasecampById(day.basecampId);
+      const routeCoords = [];
+
+      if (bc) {
+        routeCoords.push([bc.lat, bc.lng]);
+        L.circleMarker([bc.lat, bc.lng], { radius: 9, color: "#0284c7", fillColor: "#0ea5e9", fillOpacity: 0.9 })
+          .addTo(markerLayer)
+          .bindPopup(`<b>Basecamp:</b> ${bc.name}`);
+      }
+
+      day.activities.forEach((act, idx) => {
+        routeCoords.push([act.lat, act.lng]);
+        L.circleMarker([act.lat, act.lng], { radius: 7, color: "#0f172a", fillColor: "#334155", fillOpacity: 0.9 })
+          .addTo(markerLayer)
+          .bindPopup(`<b>${idx + 1}. ${act.name}</b><br/>${act.time}`);
+      });
+
+      if (routeCoords.length > 1) {
+        L.polyline(routeCoords, { color: "#0284c7", weight: 3, dashArray: "6,6" }).addTo(markerLayer);
+        map.fitBounds(routeCoords, { padding: [36, 36], maxZoom: 15 });
+      } else if (routeCoords.length === 1) {
+        map.setView(routeCoords[0], 14);
+      }
+    }
+
+    // --- Nominatim On-Click Search ---
+    function setSelectedBasecamp(obj) {
+      pendingBasecamp = obj;
+      document.getElementById("bc-selected-box").classList.remove("hidden");
+      document.getElementById("bc-sel-name").textContent = obj.name;
+      document.getElementById("bc-sel-addr").textContent = obj.address || "Dipilih dari peta/GPS";
+      document.getElementById("bc-sel-coords").textContent = `Koordinat: ${obj.lat.toFixed(5)}, ${obj.lng.toFixed(5)}`;
+      map.setView([obj.lat, obj.lng], 15);
+    }
+
+    async function searchBasecamp() {
+      const input = document.getElementById("bc-search-input");
+      const status = document.getElementById("bc-search-status");
+      const resultsEl = document.getElementById("bc-search-results");
+      const q = input.value.trim();
+      if (!q) return;
+
+      status.textContent = "Mencari lokasi...";
+      resultsEl.innerHTML = "";
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { headers: { "Accept-Language": "id" } });
+        if (!res.ok) throw new Error("Network error");
+        const items = await res.json();
+        if (!items.length) {
+          status.textContent = "Tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.";
+          return;
+        }
+        status.textContent = `Pilih salah satu (${items.length} hasil):`;
+        items.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-full text-left p-2.5 rounded-lg border border-slate-200 hover:bg-sky-50 text-xs";
+          const shortName = item.display_name.split(",")[0];
+          btn.innerHTML = `<div class="font-medium text-slate-800">${shortName}</div><div class="text-slate-500 truncate">${item.display_name}</div>`;
+          btn.onclick = () => {
+            setSelectedBasecamp({
+              name: shortName,
+              address: item.display_name,
+              lat: parseFloat(item.lat),
+              lng: parseFloat(item.lon)
+            });
+            resultsEl.innerHTML = "";
+            status.textContent = "Lokasi dipilih.";
+          };
+          resultsEl.appendChild(btn);
+        });
+      } catch (_) {
+        status.textContent = "Pencarian gagal (cek koneksi/limit). Klik titik di peta sebagai fallback.";
+      }
+    }
+
+    document.getElementById("bc-search-btn").onclick = searchBasecamp;
+    document.getElementById("bc-search-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchBasecamp();
+      }
+    });
+
+    document.getElementById("bc-gps-btn").onclick = () => {
+      const status = document.getElementById("bc-search-status");
+      if (!navigator.geolocation) {
+        status.textContent = "Browser tidak mendukung GPS.";
+        return;
+      }
+      status.textContent = "Mengambil koordinat GPS...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setSelectedBasecamp({
+            name: "Lokasi GPS Saya",
+            address: "Diambil dari GPS perangkat",
+            lat: latitude,
+            lng: longitude
+          });
+          status.textContent = "Berhasil mengambil lokasi GPS.";
+        },
+        () => {
+          status.textContent = "Izin GPS ditolak atau gagal. Gunakan pencarian manual / klik peta.";
+        }
+      );
+    };
+
+    // --- Save Basecamp (Simple Rule + Conflict Prompt) ---
+    function applyNewBasecamp(bcObj, dayNumbers) {
+      const newId = `bc-${Date.now()}`;
+      state.basecamps.push({ id: newId, ...bcObj });
+      dayNumbers.forEach((num) => {
+        const day = state.days.find((d) => d.dayNumber === num);
+        if (day) day.basecampId = newId;
+      });
+      pendingBasecamp = null;
+      selectedDaysForNewBc.clear();
+      document.getElementById("bc-selected-box").classList.add("hidden");
+      document.getElementById("bc-search-input").value = "";
+      document.getElementById("bc-search-status").textContent = "Basecamp berhasil disimpan.";
+      renderAll();
+    }
+
+    document.getElementById("bc-save-btn").onclick = () => {
+      const status = document.getElementById("bc-search-status");
+      if (!pendingBasecamp) {
+        status.textContent = "Pilih lokasi basecamp dulu lewat tombol Cari, GPS, atau klik peta.";
+        return;
+      }
+
+      if (state.basecamps.length === 0) {
+        applyNewBasecamp(pendingBasecamp, state.days.map((d) => d.dayNumber));
+        return;
+      }
+
+      const targetDays = Array.from(selectedDaysForNewBc);
+      if (!targetDays.length) {
+        status.textContent = "Pilih minimal 1 hari untuk basecamp baru ini.";
+        return;
+      }
+
+      const conflicts = targetDays
+        .map((num) => {
+          const day = state.days.find((d) => d.dayNumber === num);
+          const existing = day && getBasecampById(day.basecampId);
+          return existing ? `Hari ${num} (${existing.name})` : null;
+        })
+        .filter(Boolean);
+
+      if (conflicts.length) {
+        document.getElementById("confirm-message").textContent =
+          `${conflicts.join(", ")} sudah memiliki basecamp. Ganti ke "${pendingBasecamp.name}"?`;
+        confirmCallback = () => applyNewBasecamp(pendingBasecamp, targetDays);
+        document.getElementById("confirm-modal").classList.remove("hidden");
+      } else {
+        applyNewBasecamp(pendingBasecamp, targetDays);
+      }
+    };
+
+    document.getElementById("confirm-cancel").onclick = () => {
+      document.getElementById("confirm-modal").classList.add("hidden");
+      confirmCallback = null;
+    };
+    document.getElementById("confirm-ok").onclick = () => {
+      document.getElementById("confirm-modal").classList.add("hidden");
+      if (confirmCallback) confirmCallback();
+      confirmCallback = null;
+    };
+
+    // --- Activity Form ---
+    document.getElementById("activity-form").onsubmit = (e) => {
+      e.preventDefault();
+      const day = getActiveDay();
+      day.activities.push({
+        name: document.getElementById("act-name").value.trim(),
+        time: document.getElementById("act-time").value,
+        mode: document.getElementById("act-mode").value,
+        lat: parseFloat(document.getElementById("act-lat").value),
+        lng: parseFloat(document.getElementById("act-lng").value)
+      });
+      e.target.reset();
+      document.getElementById("act-time").value = "14:00";
+      renderAll();
+    };
+
+    // --- Map Click Fallback ---
+    map.on("click", (e) => {
+      const { lat, lng } = e.latlng;
+      if (activeTab === "basecamp") {
+        setSelectedBasecamp({
+          name: document.getElementById("bc-search-input").value.trim() || "Pin Peta Basecamp",
+          address: "Dipilih langsung dari peta",
+          lat,
+          lng
+        });
+      } else {
+        document.getElementById("act-lat").value = lat.toFixed(6);
+        document.getElementById("act-lng").value = lng.toFixed(6);
+      }
+    });
+
+    // --- Tab & Mobile Switch ---
+    const tabIt = document.getElementById("tab-itinerary");
+    const tabBc = document.getElementById("tab-basecamp");
+    const viewIt = document.getElementById("view-itinerary");
+    const viewBc = document.getElementById("view-basecamp");
+
+    tabIt.onclick = () => {
+      activeTab = "itinerary";
+      tabIt.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-sky-600 text-sky-700";
+      tabBc.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500";
+      viewIt.classList.remove("hidden");
+      viewBc.classList.add("hidden");
+    };
+    tabBc.onclick = () => {
+      activeTab = "basecamp";
+      tabBc.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-sky-600 text-sky-700";
+      tabIt.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500";
+      viewBc.classList.remove("hidden");
+      viewIt.classList.add("hidden");
+    };
+
+    const mobPanelBtn = document.getElementById("mob-btn-panel");
+    const mobMapBtn = document.getElementById("mob-btn-map");
+    const leftPanel = document.getElementById("left-panel");
+    const mapPanel = document.getElementById("map-panel");
+
+    mobPanelBtn.onclick = () => {
+      leftPanel.classList.remove("hidden");
+      mapPanel.classList.add("hidden");
+      mobPanelBtn.className = "flex-1 py-1.5 text-sm font-medium rounded-lg bg-sky-600 text-white";
+      mobMapBtn.className = "flex-1 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-700";
+    };
+    mobMapBtn.onclick = () => {
+      leftPanel.classList.add("hidden");
+      mapPanel.classList.remove("hidden");
+      mobMapBtn.className = "flex-1 py-1.5 text-sm font-medium rounded-lg bg-sky-600 text-white";
+      mobPanelBtn.className = "flex-1 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-700";
+      setTimeout(() => map.invalidateSize(), 150);
+    };
+
+    // Init
+    renderAll();
+    setTimeout(() => map.invalidateSize(), 250);
+    window.addEventListener("resize", () => map.invalidateSize());
+  </script>
+</body>
+</html>
